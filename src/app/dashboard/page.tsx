@@ -35,7 +35,7 @@ async function DashboardContent() {
 
   return (
     <>
-      <Navbar user={user} />
+      <Navbar user={user} initialStorage={storageSummary} />
       <SideInfoRail initialStorage={storageSummary} />
       <main className="flex-1 lg:pl-[276px]">
         <DashboardClient

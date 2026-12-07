@@ -303,7 +303,7 @@ export function DashboardClient({
   }
 
   return (
-    <div className="w-full px-4 sm:px-5 py-5 space-y-5">
+    <div className="w-full px-3 sm:px-5 py-4 sm:py-5 space-y-4 sm:space-y-5">
       {!r2Configured && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-900/60 bg-amber-950/30 p-4 text-xs text-amber-200">
           <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
@@ -330,7 +330,7 @@ export function DashboardClient({
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
         {/* Center: Upload Dropzone Card */}
-        <section className="xl:col-span-5 xl:h-[calc(100vh-97px)] rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-5 flex flex-col gap-4">
+        <section className="xl:col-span-5 xl:h-[calc(100vh-97px)] rounded-2xl border border-zinc-800/80 bg-zinc-900/60 p-4 sm:p-5 flex flex-col gap-3.5 sm:gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h1 className="text-base font-semibold text-white">Direct R2 Upload</h1>
@@ -395,7 +395,7 @@ export function DashboardClient({
               handleFilesSelected(e.dataTransfer.files);
             }}
             onClick={() => fileInputRef.current?.click()}
-            className={`flex-1 min-h-[260px] cursor-pointer rounded-xl border border-dashed px-6 py-8 flex flex-col items-center justify-center text-center transition ${
+            className={`flex-1 min-h-[170px] sm:min-h-[220px] xl:min-h-[260px] cursor-pointer rounded-xl border border-dashed px-4 sm:px-6 py-6 sm:py-8 flex flex-col items-center justify-center text-center transition ${
               dragOver
                 ? "border-zinc-300 bg-zinc-800/50"
                 : "border-zinc-700/80 bg-zinc-950/60 hover:border-zinc-500 hover:bg-zinc-900/70"
@@ -482,8 +482,8 @@ export function DashboardClient({
 
         {/* Right: Files List Card */}
         <section className="xl:col-span-7 xl:h-[calc(100vh-97px)] rounded-2xl border border-zinc-800/80 bg-zinc-900/60 flex flex-col overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80 px-5 py-4">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-3 border-b border-zinc-800/80 px-4 sm:px-5 py-3.5 sm:py-4">
+          <div className="flex items-center justify-between sm:justify-start gap-3">
             <h2 className="text-sm font-semibold text-white">Your Files</h2>
             <span className="rounded-full bg-zinc-800 px-2.5 py-0.5 text-[11px] text-zinc-300">
               {files.length} {files.length === 1 ? "file" : "files"} ·{" "}
@@ -492,14 +492,14 @@ export function DashboardClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
+            <div className="relative flex-1 sm:flex-initial">
               <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-500" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search name or slug..."
-                className="w-48 sm:w-56 rounded-lg border border-zinc-800 bg-zinc-950 pl-8 pr-3 py-1.5 text-xs text-zinc-200 placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
+                className="w-full sm:w-56 rounded-lg border border-zinc-800 bg-zinc-950 pl-8 pr-3 py-1.5 text-xs text-zinc-200 placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
               />
             </div>
 
