@@ -13,14 +13,17 @@ import {
   LogOut,
   MapPin,
   Menu,
+  Pencil,
   RefreshCw,
   Shield,
+  UserRound,
   Wind,
   X,
 } from "lucide-react";
 import { formatBytes } from "@/lib/format";
 import { ApiKeysModal } from "./ApiKeysModal";
 import { ChangePasswordModal } from "./ChangePasswordModal";
+import { EditProfileModal } from "./EditProfileModal";
 import {
   describeWeather,
   useLiveClock,
@@ -44,6 +47,7 @@ export function Navbar({
   const pathname = usePathname();
   const router = useRouter();
   const [pwdOpen, setPwdOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
   const [keysOpen, setKeysOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [editingCity, setEditingCity] = useState(false);
@@ -194,10 +198,30 @@ export function Navbar({
 
           {/* Desktop right controls */}
           <div className="hidden lg:flex items-center gap-2">
-            <div className="flex flex-col items-end mr-1">
-              <span className="text-xs font-medium text-zinc-200">{user.name}</span>
-              <span className="text-[11px] text-zinc-500">{user.email}</span>
-            </div>
+            <button
+              type="button"
+              onClick={() => setProfileOpen(true)}
+              title="Edit name & email"
+              className="group flex items-center gap-2 rounded-lg px-2 py-1 mr-1 text-right hover:bg-zinc-900 transition"
+            >
+              <div className="flex flex-col items-end">
+                <span className="text-xs font-medium text-zinc-200 group-hover:text-white">
+                  {user.name}
+                </span>
+                <span className="text-[11px] text-zinc-500">{user.email}</span>
+              </div>
+              <Pencil className="h-3 w-3 text-zinc-500 group-hover:text-zinc-200" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setProfileOpen(true)}
+              title="Edit Profile"
+              className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800 hover:text-white"
+            >
+              <UserRound className="h-3.5 w-3.5" />
+              <span>Profile</span>
+            </button>
 
             <button
               type="button"
@@ -392,7 +416,18 @@ export function Navbar({
                 </p>
                 <p className="text-[11px] text-zinc-500 truncate">{user.email}</p>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setProfileOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-200"
+                >
+                  <UserRound className="h-3.5 w-3.5" />
+                  Profile
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -432,6 +467,13 @@ export function Navbar({
 
       <ChangePasswordModal open={pwdOpen} onClose={() => setPwdOpen(false)} />
       <ApiKeysModal open={keysOpen} onClose={() => setKeysOpen(false)} />
+      {profileOpen && (
+        <EditProfileModal
+          initialName={user.name}
+          initialEmail={user.email}
+          onClose={() => setProfileOpen(false)}
+        />
+      )}
     </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   Check,
@@ -11,6 +12,7 @@ import {
   HardDrive,
   Lock,
   Mail,
+  Pencil,
   Search,
   Send,
   Settings2,
@@ -99,6 +101,12 @@ export function AdminClient({
   const [confirmUserDeleteId, setConfirmUserDeleteId] = useState<string | null>(null);
   const [confirmFileDeleteId, setConfirmFileDeleteId] = useState<string | null>(null);
 
+  const router = useRouter();
+  const [editingUserId, setEditingUserId] = useState<string | null>(null);
+  const [editUserName, setEditUserName] = useState("");
+  const [editUserEmail, setEditUserEmail] = useState("");
+  const [savingUserEdit, setSavingUserEdit] = useState(false);
+
   // Test email
   const [testEmailTo, setTestEmailTo] = useState("");
   const [sendingTest, setSendingTest] = useState(false);
@@ -177,7 +185,13 @@ export function AdminClient({
 
   async function updateUser(
     userId: string,
-    payload: { role?: "ADMIN" | "USER"; isActive?: boolean; action?: "send-reset" }
+    payload: {
+      name?: string;
+      email?: string;
+      role?: "ADMIN" | "USER";
+      isActive?: boolean;
+      action?: "send-reset";
+    }
   ) {
     setNotice(null);
     const res = await fetch(`/api/admin/users/${userId}`, {
@@ -188,12 +202,30 @@ export function AdminClient({
     const data = await res.json();
     if (!res.ok) {
       setNotice({ type: "err", text: data.error || "Action failed." });
-      return;
+      return false;
     }
     if (data.message) {
       setNotice({ type: "ok", text: data.message });
     }
     await reloadOverview();
+    router.refresh();
+    return true;
+  }
+
+  async function saveUserEdit(userId: string) {
+    setSavingUserEdit(true);
+    try {
+      const ok = await updateUser(userId, {
+        name: editUserName.trim(),
+        email: editUserEmail.trim(),
+      });
+      if (ok) {
+        setEditingUserId(null);
+        setNotice({ type: "ok", text: "Account details updated." });
+      }
+    } finally {
+      setSavingUserEdit(false);
+    }
   }
 
   async function deleteUser(userId: string) {
@@ -457,34 +489,84 @@ export function AdminClient({
             <div className="divide-y divide-zinc-800/70">
               {users.map((u) => {
                 const isSelf = u.id === currentUserId;
+                const isEditingUser = editingUserId === u.id;
                 return (
                   <div
                     key={u.id}
                     className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate text-sm font-medium text-white">
-                          {u.name}
-                        </span>
-                        {isSelf && (
-                          <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-400">
-                            You
-                          </span>
-                        )}
-                        {!u.isActive && (
-                          <span className="rounded bg-red-950/60 border border-red-900/60 px-1.5 py-0.5 text-[10px] text-red-300">
-                            Disabled
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-zinc-400 truncate">{u.email}</p>
-                      <p className="mt-0.5 text-[11px] text-zinc-500">
-                        {u.fileCount} files · {formatBytes(u.totalBytes)}
-                      </p>
+                    <div className="min-w-0 flex-1">
+                      {isEditingUser ? (
+                        <div className="flex flex-wrap items-center gap-2 max-w-xl">
+                          <input
+                            type="text"
+                            value={editUserName}
+                            onChange={(e) => setEditUserName(e.target.value)}
+                            placeholder="Name"
+                            className="flex-1 min-w-[140px] rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-xs text-white focus:outline-none"
+                          />
+                          <input
+                            type="email"
+                            value={editUserEmail}
+                            onChange={(e) => setEditUserEmail(e.target.value)}
+                            placeholder="Email"
+                            className="flex-1 min-w-[180px] rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-xs text-white focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={savingUserEdit}
+                            onClick={() => saveUserEdit(u.id)}
+                            className="rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-zinc-950 hover:bg-zinc-200 disabled:opacity-50"
+                          >
+                            {savingUserEdit ? "Saving..." : "Save"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingUserId(null)}
+                            className="rounded-lg border border-zinc-700 px-2.5 py-1 text-xs text-zinc-300 hover:bg-zinc-800"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex items-center gap-2">
+                            <span className="truncate text-sm font-medium text-white">
+                              {u.name}
+                            </span>
+                            {isSelf && (
+                              <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] text-zinc-400">
+                                You
+                              </span>
+                            )}
+                            {!u.isActive && (
+                              <span className="rounded bg-red-950/60 border border-red-900/60 px-1.5 py-0.5 text-[10px] text-red-300">
+                                Disabled
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-zinc-400 truncate">{u.email}</p>
+                          <p className="mt-0.5 text-[11px] text-zinc-500">
+                            {u.fileCount} files · {formatBytes(u.totalBytes)}
+                          </p>
+                        </>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingUserId(u.id);
+                          setEditUserName(u.name);
+                          setEditUserEmail(u.email);
+                        }}
+                        title="Edit name & email"
+                        className="rounded-lg border border-zinc-800 bg-zinc-950 p-1.5 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+
                       <select
                         disabled={isSelf}
                         value={u.role}

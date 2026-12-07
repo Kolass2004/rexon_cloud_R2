@@ -65,12 +65,44 @@ export async function PATCH(
 
   const updates: {
     name?: string;
+    email?: string;
     role?: Role;
     isActive?: boolean;
   } = {};
 
-  if (typeof body?.name === "string" && body.name.trim()) {
-    updates.name = body.name.trim();
+  if (body?.name !== undefined) {
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    if (!name || name.length > 100) {
+      return NextResponse.json(
+        { error: "Name must be between 1 and 100 characters." },
+        { status: 400 }
+      );
+    }
+    updates.name = name;
+  }
+
+  if (body?.email !== undefined) {
+    const email =
+      typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) {
+      return NextResponse.json(
+        { error: "Please provide a valid email address." },
+        { status: 400 }
+      );
+    }
+    if (email !== target.email) {
+      const conflict = await prisma.user.findUnique({
+        where: { email },
+        select: { id: true },
+      });
+      if (conflict && conflict.id !== target.id) {
+        return NextResponse.json(
+          { error: "Another account already uses this email." },
+          { status: 409 }
+        );
+      }
+    }
+    updates.email = email;
   }
 
   if (body?.role === "ADMIN" || body?.role === "USER") {
