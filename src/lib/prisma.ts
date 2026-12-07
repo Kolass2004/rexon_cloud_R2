@@ -4,8 +4,26 @@ const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
 };
 
+function resolveRuntimeDatabaseUrl(): string | undefined {
+  const dbUrl = process.env.DATABASE_URL?.trim();
+  if (dbUrl && !dbUrl.startsWith("prisma+postgres://")) {
+    return dbUrl;
+  }
+  const pgFallback =
+    process.env.DATABASE_URL_POOLED?.trim() || process.env.POSTGRES_URL?.trim();
+  if (
+    pgFallback &&
+    (pgFallback.startsWith("postgres://") || pgFallback.startsWith("postgresql://"))
+  ) {
+    return pgFallback;
+  }
+  return dbUrl;
+}
+
 function createPrismaClient() {
+  const runtimeUrl = resolveRuntimeDatabaseUrl();
   return new PrismaClient({
+    ...(runtimeUrl ? { datasources: { db: { url: runtimeUrl } } } : {}),
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });
 }

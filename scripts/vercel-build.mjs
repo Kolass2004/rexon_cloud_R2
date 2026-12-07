@@ -1,21 +1,30 @@
 import { execSync } from "node:child_process";
 
-const dbUrl = process.env.DATABASE_URL?.trim() || "";
-const isPostgres =
-  dbUrl.startsWith("postgres://") || dbUrl.startsWith("postgresql://");
+const candidates = [
+  process.env.DATABASE_URL?.trim(),
+  process.env.POSTGRES_URL?.trim(),
+  process.env.DATABASE_URL_POOLED?.trim(),
+];
 
-if (isPostgres) {
-  console.log("[vercel-build] PostgreSQL DATABASE_URL detected.");
+const pgUrl = candidates.find(
+  (u) => u && (u.startsWith("postgres://") || u.startsWith("postgresql://"))
+);
+
+if (pgUrl) {
+  console.log("[vercel-build] PostgreSQL connection string detected.");
+  const buildEnv = { ...process.env, DATABASE_URL: pgUrl };
   execSync("npx prisma generate --schema=prisma/schema.postgres.prisma", {
     stdio: "inherit",
+    env: buildEnv,
   });
   execSync("npx prisma db push --schema=prisma/schema.postgres.prisma", {
     stdio: "inherit",
+    env: buildEnv,
   });
 } else {
   if (process.env.VERCEL === "1") {
     console.warn(
-      "[vercel-build] WARNING: DATABASE_URL is not PostgreSQL. SQLite files are read-only/ephemeral on Vercel; configure a PostgreSQL DATABASE_URL (e.g. Neon / Vercel Postgres / Supabase)."
+      "[vercel-build] WARNING: No postgres:// DATABASE_URL or POSTGRES_URL found. SQLite files are read-only/ephemeral on Vercel."
     );
   }
   execSync("npx prisma generate --schema=prisma/schema.prisma", {
@@ -24,4 +33,3 @@ if (isPostgres) {
 }
 
 execSync("npx next build", { stdio: "inherit" });
-
