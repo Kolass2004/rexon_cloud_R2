@@ -8,6 +8,7 @@ import { uploadBufferToR2 } from "@/lib/r2";
 import { allocateUniqueSlug } from "@/lib/slugs";
 
 const MAX_RELAY_BYTES = 25 * 1024 * 1024; // 25 MB
+export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
   const user = await getCurrentUser();

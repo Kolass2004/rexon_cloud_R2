@@ -61,3 +61,22 @@ In the Cloudflare Dashboard -> **R2** -> your bucket -> **Settings** -> **CORS P
 
 - `R2_SERVE_MODE="proxy"` (default): Streams files directly from R2 through `cloud.rexonspace.in/<slug>` with `Range` support, keeping your R2 bucket URL hidden and your short URL clean.
 - `R2_SERVE_MODE="redirect"`: Responds with `302` to a 5-minute presigned R2 URL so traffic goes straight from R2 edge to the client.
+
+## Deploy on Vercel
+
+`vercel.json` and `scripts/vercel-build.mjs` are pre-configured for Vercel:
+
+1. **Attach a PostgreSQL Database** (required on Vercel because SQLite files are read-only/ephemeral on serverless functions):
+   - In Vercel Dashboard → **Storage** (or Neon / Supabase), create a Postgres database and set `DATABASE_URL="postgresql://..."`.
+   - When `DATABASE_URL` starts with `postgres://` or `postgresql://`, `npm run vercel-build` automatically generates Prisma Client using `prisma/schema.postgres.prisma` and runs `prisma db push` during build.
+2. **Set Environment Variables in Vercel Project Settings**:
+   - `DATABASE_URL`: your PostgreSQL connection string
+   - `APP_URL`: `https://cloud.rexonspace.in`
+   - `AUTH_SECRET`: random 32+ char hex string (`openssl rand -hex 32`)
+   - `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`
+   - `R2_SERVE_MODE`: recommended `"redirect"` on Vercel for large files (avoids Vercel's 4.5 MB serverless response limit; `"proxy"` works for smaller files)
+   - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`
+   - `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (the first admin is auto-created on first login if the `User` table is empty)
+3. **Domain & R2 CORS**:
+   - Add `cloud.rexonspace.in` under **Vercel Project → Settings → Domains**.
+   - Ensure your R2 bucket CORS policy allows `https://cloud.rexonspace.in` so browser uploads go straight to R2 without hitting Vercel's 4.5 MB request body limit. For large API uploads, use `POST /api/v1/upload/presign` + `PUT` + `POST /api/v1/upload/complete` (see `rexon_cloud_api_guide.md`).

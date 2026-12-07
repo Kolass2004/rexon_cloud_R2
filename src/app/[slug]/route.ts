@@ -9,6 +9,8 @@ import {
   headR2Object,
 } from "@/lib/r2";
 
+export const maxDuration = 60;
+
 function wantsHtml(request: NextRequest): boolean {
   const accept = request.headers.get("accept") || "";
   return accept.includes("text/html");

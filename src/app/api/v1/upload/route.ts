@@ -11,6 +11,7 @@ import { uploadBufferToR2 } from "@/lib/r2";
 import { allocateUniqueSlug } from "@/lib/slugs";
 
 const MAX_DIRECT_API_UPLOAD_BYTES = 100 * 1024 * 1024; // 100 MB
+export const maxDuration = 60;
 
 export async function POST(request: NextRequest) {
   const auth = await authenticateRequest(request);
