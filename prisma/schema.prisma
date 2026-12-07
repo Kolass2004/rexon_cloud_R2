@@ -24,6 +24,7 @@ model User {
   files        FileObject[]
   sessions     Session[]
   resetTokens  PasswordResetToken[]
+  apiKeys      ApiKey[]
 }
 
 model Session {
@@ -45,6 +46,20 @@ model PasswordResetToken {
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  name       String
+  keyPrefix  String
+  keyHash    String    @unique
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+  createdAt  DateTime  @default(now())
 
   @@index([userId])
 }

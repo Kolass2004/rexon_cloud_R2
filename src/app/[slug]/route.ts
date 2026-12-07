@@ -1,6 +1,6 @@
 import { Role } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { authenticateRequest } from "@/lib/api-auth";
 import { getServeMode, isR2Configured } from "@/lib/config";
 import { prisma } from "@/lib/prisma";
 import {
@@ -69,7 +69,8 @@ async function authorizeFileAccess(request: NextRequest, slug: string) {
   }
 
   if (!file.isPublic) {
-    const user = await getCurrentUser();
+    const auth = await authenticateRequest(request);
+    const user = auth?.user ?? null;
     if (!user) {
       if (wantsHtml(request)) {
         const loginUrl = new URL("/login", request.nextUrl.origin);

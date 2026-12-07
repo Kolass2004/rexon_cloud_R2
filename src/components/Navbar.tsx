@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { Cloud, FolderOpen, KeyRound, LogOut, Shield } from "lucide-react";
+import { Cloud, FolderOpen, Key, KeyRound, LogOut, Shield } from "lucide-react";
+import { ApiKeysModal } from "./ApiKeysModal";
 import { ChangePasswordModal } from "./ChangePasswordModal";
 
 export function Navbar({
@@ -18,6 +19,7 @@ export function Navbar({
   const pathname = usePathname();
   const router = useRouter();
   const [pwdOpen, setPwdOpen] = useState(false);
+  const [keysOpen, setKeysOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   async function handleLogout() {
@@ -86,6 +88,16 @@ export function Navbar({
 
             <button
               type="button"
+              onClick={() => setKeysOpen(true)}
+              title="Manage API Keys"
+              className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800 hover:text-white"
+            >
+              <Key className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">API Keys</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setPwdOpen(true)}
               title="Change Password"
               className="flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800 hover:text-white"
@@ -109,6 +121,7 @@ export function Navbar({
       </header>
 
       <ChangePasswordModal open={pwdOpen} onClose={() => setPwdOpen(false)} />
+      <ApiKeysModal open={keysOpen} onClose={() => setKeysOpen(false)} />
     </>
   );
 }
