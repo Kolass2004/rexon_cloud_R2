@@ -5,12 +5,20 @@ const globalForPrisma = globalThis as unknown as {
 };
 
 function resolveRuntimeDatabaseUrl(): string | undefined {
+  const pooled = process.env.DATABASE_URL_POOLED?.trim();
+  if (
+    pooled &&
+    (pooled.startsWith("postgres://") || pooled.startsWith("postgresql://"))
+  ) {
+    return pooled;
+  }
+
   const dbUrl = process.env.DATABASE_URL?.trim();
   if (dbUrl && !dbUrl.startsWith("prisma+postgres://")) {
     return dbUrl;
   }
-  const pgFallback =
-    process.env.DATABASE_URL_POOLED?.trim() || process.env.POSTGRES_URL?.trim();
+
+  const pgFallback = process.env.POSTGRES_URL?.trim();
   if (
     pgFallback &&
     (pgFallback.startsWith("postgres://") || pgFallback.startsWith("postgresql://"))

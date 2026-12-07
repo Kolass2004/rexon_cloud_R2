@@ -124,23 +124,6 @@ export function AdminClient({
     );
   }, [files, fileQuery]);
 
-  async function reloadOverview() {
-    const [ovRes, filesRes] = await Promise.all([
-      fetch("/api/admin/overview"),
-      fetch("/api/admin/files"),
-    ]);
-    if (ovRes.ok) {
-      const ov = await ovRes.json();
-      setStats(ov.stats);
-      setUsers(ov.users);
-    }
-    if (filesRes.ok) {
-      const fData = await filesRes.json();
-      setFiles(fData.files);
-    }
-    window.dispatchEvent(new Event("rexon:storage-updated"));
-  }
-
   async function handleCreateUser(e: React.FormEvent) {
     e.preventDefault();
     setNotice(null);
@@ -166,6 +149,12 @@ export function AdminClient({
         setEmail("");
         setPassword("");
         setRole("USER");
+        setUsers((prev) => [data.user, ...prev]);
+        setStats((prev) => ({
+          ...prev,
+          totalUsers: prev.totalUsers + 1,
+          activeUsers: prev.activeUsers + (data.user.isActive ? 1 : 0),
+        }));
         setNotice({
           type: "ok",
           text:
@@ -174,7 +163,6 @@ export function AdminClient({
               ? `Account created for ${data.user.email} and invite sent via Gmail.`
               : `Account created for ${data.user.email}.`),
         });
-        await reloadOverview();
       }
     } catch {
       setNotice({ type: "err", text: "Network error creating user." });
@@ -207,8 +195,21 @@ export function AdminClient({
     if (data.message) {
       setNotice({ type: "ok", text: data.message });
     }
-    await reloadOverview();
-    router.refresh();
+    if (data.user) {
+      const prevUser = users.find((u) => u.id === userId);
+      setUsers((prev) =>
+        prev.map((u) => (u.id === userId ? { ...u, ...data.user } : u))
+      );
+      if (prevUser && prevUser.isActive !== data.user.isActive) {
+        setStats((prev) => ({
+          ...prev,
+          activeUsers: prev.activeUsers + (data.user.isActive ? 1 : -1),
+        }));
+      }
+      if (userId === currentUserId) {
+        router.refresh();
+      }
+    }
     return true;
   }
 
@@ -236,27 +237,90 @@ export function AdminClient({
       setNotice({ type: "err", text: data.error || "Could not delete user." });
       return;
     }
+    const targetUser = users.find((u) => u.id === userId);
+    const removedFiles = files.filter((f) => f.userId === userId);
+    const removedPublic = removedFiles.filter((f) => f.isPublic).length;
+    const removedBytes = removedFiles.reduce((acc, f) => acc + f.size, 0);
+
+    setUsers((prev) => prev.filter((u) => u.id !== userId));
+    setFiles((prev) => prev.filter((f) => f.userId !== userId));
+    setStats((prev) => ({
+      ...prev,
+      totalUsers: Math.max(0, prev.totalUsers - 1),
+      activeUsers: Math.max(
+        0,
+        prev.activeUsers - (targetUser?.isActive ? 1 : 0)
+      ),
+      totalFiles: Math.max(0, prev.totalFiles - (targetUser?.fileCount ?? removedFiles.length)),
+      publicFiles: Math.max(0, prev.publicFiles - removedPublic),
+      privateFiles: Math.max(
+        0,
+        prev.privateFiles - (removedFiles.length - removedPublic)
+      ),
+      totalBytes: Math.max(0, prev.totalBytes - (targetUser?.totalBytes ?? removedBytes)),
+    }));
     setConfirmUserDeleteId(null);
     setNotice({ type: "ok", text: "User and their files were deleted." });
-    await reloadOverview();
+    window.dispatchEvent(new Event("rexon:storage-updated"));
   }
 
   async function toggleFileVisibility(file: SerializedFile) {
+    const nextPublic = !file.isPublic;
+    setFiles((prev) =>
+      prev.map((f) => (f.id === file.id ? { ...f, isPublic: nextPublic } : f))
+    );
+    setStats((prev) => ({
+      ...prev,
+      publicFiles: prev.publicFiles + (nextPublic ? 1 : -1),
+      privateFiles: prev.privateFiles + (nextPublic ? -1 : 1),
+    }));
+
     const res = await fetch(`/api/files/${file.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isPublic: !file.isPublic }),
+      body: JSON.stringify({ isPublic: nextPublic }),
     });
-    if (res.ok) {
-      await reloadOverview();
+    if (!res.ok) {
+      setFiles((prev) =>
+        prev.map((f) => (f.id === file.id ? { ...f, isPublic: file.isPublic } : f))
+      );
+      setStats((prev) => ({
+        ...prev,
+        publicFiles: prev.publicFiles + (nextPublic ? -1 : 1),
+        privateFiles: prev.privateFiles + (nextPublic ? 1 : -1),
+      }));
+    } else if (file.userId === currentUserId) {
+      window.dispatchEvent(new Event("rexon:storage-updated"));
     }
   }
 
   async function deleteFile(fileId: string) {
+    const target = files.find((f) => f.id === fileId);
     const res = await fetch(`/api/files/${fileId}`, { method: "DELETE" });
     if (res.ok) {
       setConfirmFileDeleteId(null);
-      await reloadOverview();
+      setFiles((prev) => prev.filter((f) => f.id !== fileId));
+      if (target) {
+        setStats((prev) => ({
+          ...prev,
+          totalFiles: Math.max(0, prev.totalFiles - 1),
+          publicFiles: Math.max(0, prev.publicFiles - (target.isPublic ? 1 : 0)),
+          privateFiles: Math.max(0, prev.privateFiles - (target.isPublic ? 0 : 1)),
+          totalBytes: Math.max(0, prev.totalBytes - target.size),
+        }));
+        setUsers((prev) =>
+          prev.map((u) =>
+            u.id === target.userId
+              ? {
+                  ...u,
+                  fileCount: Math.max(0, u.fileCount - 1),
+                  totalBytes: Math.max(0, u.totalBytes - target.size),
+                }
+              : u
+          )
+        );
+      }
+      window.dispatchEvent(new Event("rexon:storage-updated"));
     }
   }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -85,16 +85,16 @@ export function DashboardClient({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [bannerError, setBannerError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const hasMountedRef = useRef(false);
   const origin = appUrl;
 
-  const refreshFiles = useCallback(async () => {
-    const res = await fetch("/api/files");
-    if (!res.ok) return;
-    const data = await res.json();
-    setFiles(data.files);
-    setTotalBytes(data.totalBytes);
-    window.dispatchEvent(new Event("rexon:storage-updated"));
-  }, []);
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    window.dispatchEvent(new CustomEvent("rexon:storage-patch", { detail: files }));
+  }, [files]);
 
   const filteredFiles = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -227,7 +227,6 @@ export function DashboardClient({
     for (const file of selected) {
       await uploadSingleFile(file, slugForSingle, defaultPublic);
     }
-    await refreshFiles();
   }
 
   async function copyLink(file: SerializedFile) {
@@ -257,8 +256,6 @@ export function DashboardClient({
       );
       const data = await res.json().catch(() => ({}));
       setBannerError(data.error || "Could not update visibility.");
-    } else {
-      window.dispatchEvent(new Event("rexon:storage-updated"));
     }
   }
 
@@ -299,7 +296,6 @@ export function DashboardClient({
     setFiles((prev) => prev.filter((f) => f.id !== file.id));
     setTotalBytes((prev) => Math.max(0, prev - file.size));
     setConfirmDeleteId(null);
-    window.dispatchEvent(new Event("rexon:storage-updated"));
   }
 
   return (

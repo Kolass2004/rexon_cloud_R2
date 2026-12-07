@@ -9,6 +9,7 @@ import {
   Moon,
   Sun,
 } from "lucide-react";
+import { computeUserFilesBreakdown, type SerializedFile } from "@/lib/format";
 import type { StorageSummary } from "./SideInfoRail";
 
 export type WeatherData = {
@@ -24,6 +25,42 @@ export type WeatherData = {
 };
 
 const WEATHER_STORAGE_KEY = "rexon_cloud_weather_v2";
+const WEATHER_CACHE_KEY = "rexon_cloud_weather_cache_v1";
+const WEATHER_CACHE_TTL_MS = 1000 * 60 * 10; // 10 minutes
+
+const inFlightWeather = new Map<string, Promise<WeatherData | { error: string }>>();
+let inFlightStorage: Promise<StorageSummary | null> | null = null;
+
+function fetchStorageShared(): Promise<StorageSummary | null> {
+  if (!inFlightStorage) {
+    inFlightStorage = fetch("/api/storage")
+      .then((res) => (res.ok ? (res.json() as Promise<StorageSummary>) : null))
+      .catch(() => null)
+      .finally(() => {
+        inFlightStorage = null;
+      });
+  }
+  return inFlightStorage;
+}
+
+function fetchWeatherShared(queryString: string): Promise<WeatherData | { error: string }> {
+  const existing = inFlightWeather.get(queryString);
+  if (existing) return existing;
+
+  const promise = fetch(`/api/weather?${queryString}`)
+    .then(async (res) => {
+      const data = await res.json();
+      if (!res.ok) return { error: data?.error || "Weather unavailable" };
+      return data as WeatherData;
+    })
+    .catch(() => ({ error: "Weather offline" }))
+    .finally(() => {
+      inFlightWeather.delete(queryString);
+    });
+
+  inFlightWeather.set(queryString, promise);
+  return promise;
+}
 
 export function describeWeather(code: number, isDay: boolean) {
   if (code === 0) {
@@ -118,13 +155,37 @@ export function useLiveStorage(initialStorage: StorageSummary) {
 
   useEffect(() => {
     async function refreshStorage() {
-      const res = await fetch("/api/storage");
-      if (res.ok) {
-        setStorage(await res.json());
-      }
+      const next = await fetchStorageShared();
+      if (next) setStorage(next);
     }
+
+    function patchStorageFromFiles(e: Event) {
+      const custom = e as CustomEvent<SerializedFile[]>;
+      const files = custom.detail;
+      if (!Array.isArray(files)) return;
+
+      setStorage((prev) => {
+        const nextBreakdown = computeUserFilesBreakdown(files);
+        const deltaBytes = nextBreakdown.userBytes - prev.userBytes;
+        const deltaFiles = nextBreakdown.userFiles - prev.userFiles;
+        const nextBucketBytes = Math.max(0, prev.bucketBytes + deltaBytes);
+        const nextBucketFiles = Math.max(0, prev.bucketFiles + deltaFiles);
+        return {
+          ...prev,
+          ...nextBreakdown,
+          bucketBytes: nextBucketBytes,
+          bucketFiles: nextBucketFiles,
+          availableBytes: Math.max(0, prev.quotaBytes - nextBucketBytes),
+        };
+      });
+    }
+
     window.addEventListener("rexon:storage-updated", refreshStorage);
-    return () => window.removeEventListener("rexon:storage-updated", refreshStorage);
+    window.addEventListener("rexon:storage-patch", patchStorageFromFiles);
+    return () => {
+      window.removeEventListener("rexon:storage-updated", refreshStorage);
+      window.removeEventListener("rexon:storage-patch", patchStorageFromFiles);
+    };
   }, []);
 
   return storage;
@@ -155,18 +216,21 @@ export function useWeather() {
           if (params.label) qs.set("label", params.label);
         }
 
-        const res = await fetch(`/api/weather?${qs.toString()}`);
-        const data = await res.json();
-        if (!res.ok) {
-          setWeatherError(data.error || "Weather unavailable");
+        const result = await fetchWeatherShared(qs.toString());
+        if ("error" in result) {
+          setWeatherError(result.error);
           return;
         }
-        setWeather(data);
+        setWeather(result);
+        sessionStorage.setItem(
+          WEATHER_CACHE_KEY,
+          JSON.stringify({ ts: Date.now(), data: result })
+        );
         if (persist) {
-          localStorage.setItem(WEATHER_STORAGE_KEY, JSON.stringify(data.location));
+          localStorage.setItem(WEATHER_STORAGE_KEY, JSON.stringify(result.location));
         }
         window.dispatchEvent(
-          new CustomEvent("rexon:weather-updated", { detail: data })
+          new CustomEvent("rexon:weather-updated", { detail: result })
         );
       } catch {
         setWeatherError("Weather offline");
@@ -180,6 +244,21 @@ export function useWeather() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       localStorage.removeItem("rexon_cloud_weather_location");
+
+      const cachedRaw = sessionStorage.getItem(WEATHER_CACHE_KEY);
+      if (cachedRaw) {
+        try {
+          const cached = JSON.parse(cachedRaw) as { ts: number; data: WeatherData };
+          if (Date.now() - cached.ts < WEATHER_CACHE_TTL_MS && cached.data?.current) {
+            setWeather(cached.data);
+            setWeatherLoading(false);
+            return;
+          }
+        } catch {
+          // ignore invalid cache
+        }
+      }
+
       const savedRaw = localStorage.getItem(WEATHER_STORAGE_KEY);
       if (savedRaw) {
         try {
@@ -204,6 +283,7 @@ export function useWeather() {
       const custom = e as CustomEvent<WeatherData>;
       if (custom.detail) {
         setWeather(custom.detail);
+        setWeatherLoading(false);
       }
     }
     window.addEventListener("rexon:weather-updated", onWeatherUpdated);
@@ -216,4 +296,3 @@ export function useWeather() {
 
   return { weather, weatherLoading, weatherError, loadWeather };
 }
-

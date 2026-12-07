@@ -8,7 +8,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getAppUrl, isR2Configured } from "@/lib/config";
 import { serializeFile } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
-import { getStorageSummary } from "@/lib/storage-summary";
+import { buildStorageSummary } from "@/lib/storage-summary";
 
 async function DashboardContent() {
   const user = await getCurrentUser();
@@ -21,17 +21,23 @@ async function DashboardContent() {
   const proto = hdrs.get("x-forwarded-proto") || (host?.includes("localhost") ? "http" : "https");
   const fallbackOrigin = host ? `${proto}://${host}` : undefined;
 
-  const [files, totals, storageSummary] = await Promise.all([
+  const [files, bucketAgg] = await Promise.all([
     prisma.fileObject.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
     }),
     prisma.fileObject.aggregate({
-      where: { userId: user.id },
-      _sum: { size: true },
+      _sum: { size: true, downloads: true },
+      _count: { _all: true },
     }),
-    getStorageSummary(user.id),
   ]);
+
+  const storageSummary = buildStorageSummary({
+    userFilesList: files,
+    bucketFiles: bucketAgg._count._all,
+    bucketBytes: Number(bucketAgg._sum.size ?? 0),
+    bucketDownloads: bucketAgg._sum.downloads ?? 0,
+  });
 
   return (
     <>
@@ -40,7 +46,7 @@ async function DashboardContent() {
       <main className="flex-1 lg:pl-[276px]">
         <DashboardClient
           initialFiles={files.map((f) => serializeFile(f))}
-          initialTotalBytes={Number(totals._sum.size ?? 0)}
+          initialTotalBytes={storageSummary.userBytes}
           r2Configured={isR2Configured()}
           appUrl={getAppUrl(fallbackOrigin)}
         />

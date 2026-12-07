@@ -18,7 +18,7 @@ export async function GET(request: NextRequest) {
 
     if (city) {
       const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=en&format=json`;
-      const geoRes = await fetch(geoUrl, { cache: "no-store" });
+      const geoRes = await fetch(geoUrl, { next: { revalidate: 86400 } });
       if (!geoRes.ok) {
         return NextResponse.json({ error: "Geocoding lookup failed." }, { status: 502 });
       }
@@ -44,28 +44,35 @@ export async function GET(request: NextRequest) {
       `&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,is_day` +
       `&timezone=auto`;
 
-    const wxRes = await fetch(wxUrl, { cache: "no-store" });
+    const wxRes = await fetch(wxUrl, { next: { revalidate: 900 } });
     if (!wxRes.ok) {
       return NextResponse.json({ error: "Weather service unavailable." }, { status: 502 });
     }
     const wx = await wxRes.json();
     const cur = wx.current;
 
-    return NextResponse.json({
-      location: {
-        label: label || `${lat.toFixed(2)}, ${lon.toFixed(2)}`,
-        lat,
-        lon,
+    return NextResponse.json(
+      {
+        location: {
+          label: label || `${lat.toFixed(2)}, ${lon.toFixed(2)}`,
+          lat,
+          lon,
+        },
+        current: {
+          temperature: cur?.temperature_2m ?? null,
+          apparentTemperature: cur?.apparent_temperature ?? null,
+          humidity: cur?.relative_humidity_2m ?? null,
+          windSpeed: cur?.wind_speed_10m ?? null,
+          weatherCode: cur?.weather_code ?? 0,
+          isDay: cur?.is_day === 1,
+        },
       },
-      current: {
-        temperature: cur?.temperature_2m ?? null,
-        apparentTemperature: cur?.apparent_temperature ?? null,
-        humidity: cur?.relative_humidity_2m ?? null,
-        windSpeed: cur?.wind_speed_10m ?? null,
-        weatherCode: cur?.weather_code ?? 0,
-        isDay: cur?.is_day === 1,
-      },
-    });
+      {
+        headers: {
+          "Cache-Control": "private, max-age=600",
+        },
+      }
+    );
   } catch (err) {
     console.error("Weather fetch error:", err);
     return NextResponse.json({ error: "Unable to fetch weather." }, { status: 500 });
